@@ -1,17 +1,27 @@
 import io
 import json
+from zipfile import BadZipFile
 
 from openpyxl import load_workbook
+from openpyxl.utils.exceptions import InvalidFileException
 from pydantic import ValidationError
 
+from exceptions import InvalidFileError
 from schemas.product import ProductSchema
 from utils.helpers import to_int, to_bool, to_list
 
 STR_FIELDS = ("sku", "partnerSKU", "productName", "assetType", "color", "size", "description")
 
 
-def parse_excel(file_bytes: bytes) -> tuple[list[ProductSchema], list[dict]]:
-    wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+def parse_excel(file_bytes: bytes, filename: str | None = None) -> tuple[list[ProductSchema], list[dict]]:
+    if filename is not None and not filename.lower().endswith(".xlsx"):
+        raise InvalidFileError("Only .xlsx files are supported")
+
+    try:
+        wb = load_workbook(io.BytesIO(file_bytes), read_only=True, data_only=True)
+    except (BadZipFile, InvalidFileException) as exc:
+        raise InvalidFileError("Invalid or corrupted .xlsx file") from exc
+
     ws = wb.active
 
     rows = list(ws.iter_rows(values_only=True))

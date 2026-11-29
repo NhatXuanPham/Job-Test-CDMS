@@ -40,3 +40,13 @@ def process_product(db: Session, item: ProductSchema, source: str) -> bool:
 
     product_repo.upsert(db, data, new_hash)
     return True
+
+
+def save_products(db: Session, items: list[ProductSchema], source: str) -> int:
+    try:
+        updated = sum(process_product(db, item, source) for item in items)
+        db.commit()
+        return updated
+    except Exception:
+        db.rollback()
+        raise

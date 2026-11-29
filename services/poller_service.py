@@ -8,7 +8,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from config import settings
 from database import SessionLocal
 from schemas.product import ProductSchema
-from services.product_change import process_product
+from services.product_change import save_products
 
 logger = logging.getLogger(__name__)
 scheduler = BackgroundScheduler()
@@ -33,18 +33,17 @@ def poll_vietful():
                     break
 
                 fetched += len(batch)
+                valid_items: list[ProductSchema] = []
+                for raw in batch:
+                    try:
+                        valid_items.append(ProductSchema(**raw))
+                    except ValidationError:
+                        continue
+
                 db = SessionLocal()
                 try:
-                    for raw in batch:
-                        try:
-                            item = ProductSchema(**raw)
-                        except ValidationError:
-                            continue
-                        if process_product(db, item, "POLLING"):
-                            updated += 1
-                    db.commit()
+                    updated += save_products(db, valid_items, "POLLING")
                 except SQLAlchemyError as e:
-                    db.rollback()
                     logger.error("Polling DB error: %s", e)
                     return
                 finally:
