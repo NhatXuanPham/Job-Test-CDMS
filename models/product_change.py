@@ -13,7 +13,7 @@ class ProductChange(Base):
     
     id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
     productId: Mapped[int] = mapped_column(
-        Integer, ForeignKey("products.productId", ondelete="CASCADE"), nullable=False, index=True
+        Integer, ForeignKey("products.productId", deferrable=True, initially="DEFERRED"), nullable=False, index=True
     )
     contentHash: Mapped[str] = mapped_column(String(64), nullable=False)
     source: Mapped[str] = mapped_column(String(20), nullable=False)

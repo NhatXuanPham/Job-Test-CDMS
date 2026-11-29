@@ -5,3 +5,4 @@ alembic
 pydantic
 pydantic-settings
 psycopg[binary]
+openpyxl
