@@ -9,3 +9,4 @@ openpyxl
 python-multipart
 apscheduler
 Faker
+httpx
