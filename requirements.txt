@@ -6,3 +6,6 @@ pydantic
 pydantic-settings
 psycopg[binary]
 openpyxl
+python-multipart
+apscheduler
+Faker
