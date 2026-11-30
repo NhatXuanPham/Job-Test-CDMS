@@ -20,8 +20,8 @@ def receive_webhook(items: list[ProductSchema], db: Session = Depends(get_db)):
 
 
 @router.post("/excel")
-async def upload_excel(file: UploadFile = File(...), db: Session = Depends(get_db)):
-    content = await file.read()
+def upload_excel(file: UploadFile = File(...), db: Session = Depends(get_db)):
+    content = file.file.read()
     items, errors = parse_excel(content, filename=file.filename or "")
     updated = save_products(db, items, "EXCEL")
     return {
