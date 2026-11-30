@@ -3,15 +3,15 @@ services:
     image: postgres:16-alpine
     restart: unless-stopped
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
-      POSTGRES_DB: ${POSTGRES_DB:-cdms}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
     ports:
-      - "${POSTGRES_PORT:-5432}:5432"
+      - "${POSTGRES_PORT}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-postgres} -d ${POSTGRES_DB:-cdms}"]
+      test: [ "CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}" ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -20,9 +20,9 @@ services:
     build: .
     restart: unless-stopped
     environment:
-      EMULATOR_INITIAL_PRODUCTS: ${EMULATOR_INITIAL_PRODUCTS:-100}
-      EMULATOR_MUTATE_INTERVAL_SECONDS: ${EMULATOR_MUTATE_INTERVAL_SECONDS:-15}
-    command: ["uvicorn", "emulator.main:app", "--host", "0.0.0.0", "--port", "8001"]
+      EMULATOR_INITIAL_PRODUCTS: ${EMULATOR_INITIAL_PRODUCTS}
+      EMULATOR_MUTATE_INTERVAL_SECONDS: ${EMULATOR_MUTATE_INTERVAL_SECONDS}
+    command: [ "uvicorn", "emulator.main:app", "--host", "0.0.0.0", "--port", "8001" ]
     ports:
       - "8001:8001"
 
@@ -35,14 +35,16 @@ services:
       emulator:
         condition: service_started
     environment:
-      POSTGRES_USER: ${POSTGRES_USER:-postgres}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-postgres}
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
       POSTGRES_HOST: postgres
       POSTGRES_PORT: 5432
-      POSTGRES_DB: ${POSTGRES_DB:-cdms}
+      POSTGRES_DB: ${POSTGRES_DB}
+      CDMS_API_URL: ${CDMS_API_URL}
       VIETFUL_API_URL: http://emulator:8001/api/v1/Products
-      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS:-10}
-      POLL_PAGE_SIZE: ${POLL_PAGE_SIZE:-50}
+      POLL_INTERVAL_SECONDS: ${POLL_INTERVAL_SECONDS}
+      POLL_PAGE_SIZE: ${POLL_PAGE_SIZE}
+    command: [ "sh", "-c", "alembic upgrade head && uvicorn main:app --host 0.0.0.0 --port 8000" ]
     ports:
       - "8000:8000"
 
