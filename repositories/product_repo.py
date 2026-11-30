@@ -1,8 +1,12 @@
-from sqlalchemy import func
+from sqlalchemy import func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from models import Product
+
+
+def lock_by_id(db: Session, product_id: int) -> None:
+    db.execute(select(func.pg_advisory_xact_lock(product_id)))
 
 
 def get_by_id(db: Session, product_id: int) -> Product | None:

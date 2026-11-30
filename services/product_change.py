@@ -26,6 +26,11 @@ def process_product(db: Session, item: ProductSchema, source: str) -> bool:
     if not is_new_change(db, current, item.productId, new_hash):
         return False
 
+    product_repo.lock_by_id(db, item.productId)
+    current = product_repo.get_by_id(db, item.productId)
+    if not is_new_change(db, current, item.productId, new_hash):
+        return False
+
     changes = get_changes(current, data)
 
     change_id = product_change_repo.insert_log(
@@ -43,8 +48,9 @@ def process_product(db: Session, item: ProductSchema, source: str) -> bool:
 
 
 def save_products(db: Session, items: list[ProductSchema], source: str) -> int:
+    ordered_items = sorted(items, key=lambda x: x.productId)
     try:
-        updated = sum(process_product(db, item, source) for item in items)
+        updated = sum(process_product(db, item, source) for item in ordered_items)
         db.commit()
         return updated
     except Exception:

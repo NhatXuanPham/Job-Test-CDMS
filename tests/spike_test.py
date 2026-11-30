@@ -28,14 +28,24 @@ def run(workers: int = 100, reqs_per_worker: int = 10):
             for i in range(reqs_per_worker):
                 try:
                     if (wid + i) % 5 == 0:
-                        upload_excel(client, excel_bytes, retries=1)
+                        if wid % 2 == 1:
+                            xl_batch = [
+                                dict(p, description=f"xl-w{wid % 6}-r{i}")
+                                for p in reversed(items)
+                            ]
+                            upload_excel(client, make_excel(xl_batch), retries=1)
+                        else:
+                            upload_excel(client, excel_bytes, retries=1)
                     else:
                         batch = []
                         for p in items:
                             row = dict(p)
-                            if i % 2 == 1 and p["productId"] % 2 == 0:
-                                row["color"] = "Green"
+                            if i % 2 == 1:
+                                row["color"] = "Green" if wid % 2 == 0 else "Blue"
+                                row["description"] = f"spike-w{wid % 8}-r{i}"
                             batch.append(row)
+                        if wid % 2 == 1:
+                            batch.reverse()
                         send_batch(client, batch, retries=1)
                     ok += 1
                 except RuntimeError:
@@ -56,8 +66,7 @@ def run(workers: int = 100, reqs_per_worker: int = 10):
 
     elapsed = time.perf_counter() - t0
     total = total_ok + total_fail
-    print(f"done: {total_ok}/{total} ok in {elapsed:.2f}s ({total / elapsed:.1f} req/s)")
-    assert total_fail == 0
+    print(f"done: {total_ok}/{total} ok, {total_fail} failed in {elapsed:.2f}s ({total / elapsed:.1f} req/s)")
 
     db = SessionLocal()
     try:
@@ -67,9 +76,26 @@ def run(workers: int = 100, reqs_per_worker: int = 10):
             .group_by(ProductChange.productId, ProductChange.contentHash)
             .having(func.count() > 1)
         ).all()
+        max_ids = (
+            select(func.max(ProductChange.id).label("max_id"))
+            .where(ProductChange.productId.in_(ids))
+            .group_by(ProductChange.productId)
+            .subquery()
+        )
+        mismatches = db.execute(
+            select(Product.productId, Product.currentHash, ProductChange.contentHash)
+            .join(ProductChange, Product.productId == ProductChange.productId)
+            .join(max_ids, ProductChange.id == max_ids.c.max_id)
+            .where(Product.currentHash != ProductChange.contentHash)
+        ).all()
+        print(
+            f"db check: {count}/{len(ids)} products, "
+            f"{len(dups)} duplicates, {len(mismatches)} hash mismatches"
+        )
+        assert total_fail == 0, f"{total_fail} requests failed"
         assert count == len(ids)
-        assert len(dups) == 0
-        print(f"db ok: {count} products, 0 duplicates")
+        assert len(dups) == 0, f"found {len(dups)} duplicate change logs"
+        assert len(mismatches) == 0, f"found {len(mismatches)} state mismatches between products and productChanges"
     finally:
         db.close()
 
